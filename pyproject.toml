@@ -1,0 +1,4 @@
+[project]
+name = "henas"
+version = "0.1.0"
+description = "henas - dms parse for geographic coordinates, in Python"
