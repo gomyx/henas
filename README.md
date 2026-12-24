@@ -1,22 +1,18 @@
 # henas
 
-henas is a Python utility that inspects geographic coordinates for dms parse issues and returns a precise exit code.
+A tiny Python checker: bomb ratio for archives, readable in one sitting.
 
-henas - dms parse for geographic coordinates, in Python
+Bomb ratio checks for archives (python, single file, no dependencies)
 
-## More docs
+## Documentation
 
 - [Usage](./USAGE.md)
 - [Design](./DESIGN.md)
 
-## Motivation
-
-The short version: degrees-minutes-seconds strings use several symbol conventions. Also, WGS84 and web mercator coordinates look alike but are not interchangeable.
-
-## Running it
+## Quick start
 
 ```sh
-python -m henas sample.geo
+python -m henas sample.zip
 ```
 
 From code:
@@ -24,66 +20,86 @@ From code:
 ```python
 from main import run
 
-code = run(["--fail-fast", "sample.geo"])
+code = run(["--stop", "sample.zip"])
 raise SystemExit(code)
 ```
 
-Exit codes: 0 clean, 1 findings, 2 unreadable input.
+Returns 0 if nothing was found, 1 if any check failed, 2 if the input could not be read.
 
-## What it catches
+## The problem
 
-- GeoJSON puts longitude before latitude, the reverse of most maps.
-- Polygons that cross the antimeridian need special handling.
-- Ring winding order matters in GeoJSON RFC 7946.
-- Distance on a sphere is not Euclidean; haversine is the usual approximation.
+What goes wrong in practice: a small archive can expand to a huge size (decompression bombs); and separately, tar stores Unix permissions and owners that zip usually does not.
 
-## Getting it
+## Setup
 
 ```sh
 pip install git+https://github.com/gomyx/henas
 ```
 
-Single file, standard library only. Works on Python 3.10 or newer.
+Zero dependencies; requires Python 3.10 or newer.
 
-## Flags
+## Checks
+
+- Entries with ../ in the name can write outside the target directory (zip slip).
+- ZIP file names have no fixed encoding unless the UTF-8 flag is set.
+- Timestamps in zip have two-second resolution and no time zone.
+
+## Command-line options
 
 | Option | Effect |
 |---|---|
-| `--silent` | suppress output; rely on the exit code |
-| `-` | read from stdin |
-| `--limit N` | inspect at most N points |
-| `--fail-fast` | stop at the first finding |
-| `--write` | save a repaired copy as <input>.fixed |
+| `--apply` | write fixes to a new file |
+| `--no-output` | only the exit status matters |
+| `--json` | emit a JSON array of findings |
+| `--from-stdin` | take input on standard input |
 
-## Known gaps
+## Not supported
 
-Malformed points are flagged, not repaired.
+No automatic repair of broken entrys; they are listed instead.
 
-## Helping out
+## Common questions
 
-Patches with a fixture are easy to merge.
+**Large inputs?**
+It reads entrys incrementally, so memory use stays low.
 
-## Notes on geographic coordinates
+**Same input, same output?**
+Yes, byte for byte.
 
-Degrees-minutes-seconds strings use several symbol conventions. WGS84 and web mercator coordinates look alike but are not interchangeable. GeoJSON puts longitude before latitude, the reverse of most maps. Polygons that cross the antimeridian need special handling. Ring winding order matters in GeoJSON RFC 7946. Distance on a sphere is not Euclidean; haversine is the usual approximation.
+**CI friendly?**
+Yes; exit status plus optional JSON.
 
-## Sample output
+**Why not a full framework?**
+This is meant to be dropped into a script without adding a dependency tree.
+
+
+## Reporting issues
+
+Please paste the exact input; most bugs are edge cases.
+
+## Reference
+
+A small archive can expand to a huge size (decompression bombs). Tar stores Unix permissions and owners that zip usually does not. Entries with ../ in the name can write outside the target directory (zip slip). ZIP file names have no fixed encoding unless the UTF-8 flag is set. Timestamps in zip have two-second resolution and no time zone. The central directory at the end of a zip is the authoritative index.
+
+## Example run
 
 ```
-henas [repair] point #1: degrees-minutes-seconds strings use several symbol conventio
-henas [repair] point #2: WGS84 and web mercator coordinates look alike but are not in
-henas [note] point #3: GeoJSON puts longitude before latitude, the reverse of most 
-henas [repair] point #4: polygons that cross the antimeridian need special handling
+[WARN] henas entry=1 a small archive can expand to a huge size (decompression bom
+[OK] henas entry=2 tar stores Unix permissions and owners that zip usually does
+[WARN] henas entry=3 entries with ../ in the name can write outside the target di
+[WARN] henas entry=4 ZIP file names have no fixed encoding unless the UTF-8 flag 
+[FIXABLE] henas entry=5 timestamps in zip have two-second resolution and no time zon
+[WARN] henas entry=6 the central directory at the end of a zip is the authoritati
+[OK] henas entry=7 a small archive can expand to a huge size (decompression bom
 ```
 
-## Tests
+## How it is tested
 
-Each rule has a fixture under tests/ and an expected report; the runner diffs them exactly. A fixed bug gets a new fixture.
+Tests run every check against small inputs and compare the result with a golden file. Regressions get a new golden file.
 
-## Choices made
+## Principles
 
-Findings go to stdout, diagnostics to stderr. Ambiguity is reported, never guessed. Output is ordered and reproducible.
+Fails closed; options open it up. Results on stdout, errors on stderr. Stable ordering of results.
 
-## History
+## Releases
 
-- main: work in progress.
+- No release yet.
